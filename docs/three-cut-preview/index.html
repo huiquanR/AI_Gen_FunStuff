@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三版循环听审</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;color:#f7eddf;background:#111518}
+body{margin:0}main{max-width:660px;margin:auto;padding:12px 16px 28px}h1{font-size:1.3rem;margin:.3em 0}p{margin:.45em 0;color:#d3c9ba}nav,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}button{min-height:44px;padding:6px 12px;color:inherit;background:#23292c;border:1px solid #7e8588;border-radius:6px;font:inherit}button[aria-pressed=true]{background:#e8c995;color:#201910}button:disabled{opacity:.5}video{display:block;background:#080a0b;width:min(100%,calc(56svh * .5625));min-width:150px;aspect-ratio:9/16;object-fit:contain;margin:12px auto}input{max-width:100%}label{display:block}#state{font-size:.9rem}
+</style></head><body><main><h1>三版循环听审</h1><p id="intro">按全曲、A、B 的顺序选片。每次播放一支，播完自动循环。</p>
+<nav aria-label="选择版本"></nav>
+<video playsinline controls loop preload="auto" aria-label="当前版本"></video>
+<div class="actions"><button id="head">从头听</button><button id="seam">从末尾前 3 秒听循环</button></div>
+<p id="state" role="status"></p><section id="files"></section></main>
+<script>
+const tracks = [{name:'竖屏全曲',src:''},{name:'A · 副歌直入',src:''},{name:'B · 场景引入',src:''}];
+const player=document.querySelector('video'), navigation=document.querySelector('nav'), files=document.querySelector('#files'), statusLine=document.querySelector('#state');
+let current=-1;
+function play(){
+  player.play().catch(()=>{statusLine.textContent='请点视频内的播放键。'});
+}
+function selectTrack(index,autoplay){
+  player.pause();current=index;
+  player.src=tracks[index].src;
+  [...navigation.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  document.querySelector('#head').disabled=false;
+  document.querySelector('#seam').disabled=false;
+  statusLine.textContent=tracks[index].name;
+  if(autoplay)play();
+}
+tracks.forEach((track,index)=>{
+  const button=document.createElement('button');button.textContent=track.name;
+  button.disabled=!track.src;button.onclick=()=>selectTrack(index,true);navigation.append(button);
+  if(track.src)return;
+  const label=document.createElement('label');label.textContent=track.name+'　';
+  const input=document.createElement('input');input.type='file';input.accept='video/*';
+  input.onchange=()=>{
+    const file=input.files[0];if(!file)return;
+    const previous=track.src;track.src=URL.createObjectURL(file);button.disabled=false;
+    if(current<0||current===index)selectTrack(index,false);
+    if(previous)URL.revokeObjectURL(previous);
+  };label.append(input);files.append(label);
+});
+function listen(fromEnd){
+  if(current<0)return;
+  const selected=current;
+  const seek=()=>{if(current===selected && Number.isFinite(player.duration))player.currentTime=fromEnd?Math.max(0,player.duration-3):0;};
+  if(player.readyState)seek();else player.addEventListener('loadedmetadata',seek,{once:true});
+  play();
+}
+document.querySelector('#head').onclick=()=>listen(false);
+document.querySelector('#seam').onclick=()=>listen(true);
+const initial=tracks.findIndex(track=>track.src);
+if(initial>=0)selectTrack(initial,false);
+else{document.querySelector('#head').disabled=true;document.querySelector('#seam').disabled=true;}
+</script></body></html>
